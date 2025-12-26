@@ -323,7 +323,60 @@ void Scheduler::RR(int quantum)
 
 void Scheduler::SPN()
 {
-    // Shortest Process Next Scheduling
+    //* time loop
+    for (int t = 0; t <= maxSeconds; t++)
+    {
+        //! check processes arrival
+        for (int i = 0; (i < numberOfProcesses) && (t < maxSeconds); i++)
+            if (processes[i].arrivalTime == t)
+            {
+                processes[i].processState = 'R'; // mark process as ready
+                // min-heap based on serve time (-ve for max-heap simulation)
+                readyPriorityQueue.push(make_pair(-1.0 * processes[i].serveTime, processes[i].id));
+            }
+
+        //! check current process termination
+        if (currentProcess.remainingTime == 0 && processorBusy)
+        {
+            processes[currentProcess.id].processState = 'F'; // mark process as released (finished)
+            // calculate metrics
+            processes[currentProcess.id].finishTime = t;
+            processes[currentProcess.id].turnAroundTime = t - currentProcess.arrivalTime;
+            processes[currentProcess.id].NormTurnTime = processes[currentProcess.id].turnAroundTime / (float)currentProcess.serveTime;
+
+            processorBusy = false; // mark processor as idle
+        }
+
+        //! dispatch a new process (if there are any) if processor is idle
+        if (t < maxSeconds && !processorBusy && !readyPriorityQueue.empty())
+        {
+            currentProcess = processes[readyPriorityQueue.top().second];
+            processes[currentProcess.id].processState = 'E'; // mark process as runnuing (executing)
+            readyPriorityQueue.pop();
+            processorBusy = true; // mark processor as busy
+        }
+
+        //! execute current process
+        if (t < maxSeconds && processorBusy)
+        {
+            currentProcess.remainingTime--;
+            processes[currentProcess.id].remainingTime--;
+        }
+
+        //! update printing array
+        if (t < maxSeconds)
+        {
+            for (int i = 0; i < numberOfProcesses; i++)
+            {
+                if (processes[i].processState == 'E' && processes[i].id == currentProcess.id)
+                    *(processesPrintingArray + i * maxSeconds + t) = '*'; // running
+                else if (processes[i].processState == 'R')
+                    *(processesPrintingArray + i * maxSeconds + t) = '.'; // ready (waiting)
+                else
+                    *(processesPrintingArray + i * maxSeconds + t) = ' '; // not arrived or released
+            }
+        }
+    }
 }
 
 void Scheduler::SRT()
