@@ -255,7 +255,70 @@ void Scheduler::FCFS()
 
 void Scheduler::RR(int quantum)
 {
-    // Round Robin Scheduling
+    //* time loop
+    for (int t = 0; t <= maxSeconds; t++)
+    {
+        //! check processes arrival
+        for (int i = 0; (i < numberOfProcesses) && (t < maxSeconds); i++)
+            if (processes[i].arrivalTime == t)
+            {
+                processes[i].processState = 'R'; // mark process as ready
+                readyQueue.push(processes[i]);
+            }
+
+        //! check current process termination
+        if (currentProcess.remainingTime == 0 && processorBusy)
+        {
+            processes[currentProcess.id].processState = 'F'; // mark process as released (finished)
+            // calculate metrics
+            processes[currentProcess.id].finishTime = t;
+            processes[currentProcess.id].turnAroundTime = t - currentProcess.arrivalTime;
+            processes[currentProcess.id].NormTurnTime = processes[currentProcess.id].turnAroundTime / (float)currentProcess.serveTime;
+
+            processorBusy = false; // mark processor as idle
+        }
+
+        //! check quantum expiration
+        if (processorBusy && currentProcess.q == quantum)
+        {
+            processes[currentProcess.id].processState = 'R'; // mark process as ready
+            currentProcess.q = 0;                            // reset quantum counter
+            readyQueue.push(currentProcess);                 // requeue current process
+            processorBusy = false;                           // mark processor as idle
+        }
+
+        //! dispatch a new process (if there are any) if processor is idle
+        if (t < maxSeconds && !processorBusy && !readyQueue.empty())
+        {
+            currentProcess = readyQueue.front();
+            processes[currentProcess.id].processState = 'E'; // mark process as runnuing (executing)
+            readyQueue.pop();
+            currentProcess.q = 0; // reset quantum counter
+            processorBusy = true; // mark processor as busy
+        }
+
+        //! execute current process
+        if (t < maxSeconds && processorBusy)
+        {
+            currentProcess.remainingTime--;
+            processes[currentProcess.id].remainingTime--;
+            currentProcess.q++; // increment quantum counter
+        }
+
+        //! update printing array
+        if (t < maxSeconds)
+        {
+            for (int i = 0; i < numberOfProcesses; i++)
+            {
+                if (processes[i].processState == 'E' && processes[i].id == currentProcess.id)
+                    *(processesPrintingArray + i * maxSeconds + t) = '*'; // running
+                else if (processes[i].processState == 'R')
+                    *(processesPrintingArray + i * maxSeconds + t) = '.'; // ready (waiting)
+                else
+                    *(processesPrintingArray + i * maxSeconds + t) = ' '; // not arrived or released
+            }
+        }
+    }
 }
 
 void Scheduler::SPN()
