@@ -536,6 +536,7 @@ void Scheduler::FB1()
         return true; // all queues empty
     };
 
+    FBQueues.clear(); // for safety
     FBQueues.resize(numberOfProcesses); // max number of levels = number of processes
 
     //* time loop
@@ -627,7 +628,108 @@ void Scheduler::FB1()
 
 void Scheduler::FB2i()
 {
-    // Feedback with Increasing Quantum Scheduling
+    auto isEmpty = [](const std::vector<std::queue<Process>>& q) -> bool
+    {
+        for (size_t k = 0; k < q.size(); ++k)
+        {
+            if (!q[k].empty())
+                return false; // not empty
+        }
+        return true; // all queues empty
+    };
+
+    FBQueues.clear(); // for safety
+    FBQueues.resize(numberOfProcesses); // max number of levels = number of processes
+
+    //* time loop
+    for (int t = 0; t <= maxSeconds; t++)
+    {
+        //! check processes arrival
+        for (int i = 0; (i < numberOfProcesses) && (t < maxSeconds); i++)
+            if (processes[i].arrivalTime == t)
+            {
+                processes[i].processState = 'R'; // mark process as ready
+                processes[i].FBLevel = 0; // set process level to 0
+                FBQueues[0].push(processes[i]); // enqueue in highest priority queue (level 0)
+            }
+
+        //! check current process termination
+        if (currentProcess.remainingTime == 0 && processorBusy)
+        {
+            processes[currentProcess.id].processState = 'F'; // mark process as released (finished)
+            // calculate metrics
+            processes[currentProcess.id].finishTime = t;
+            processes[currentProcess.id].turnAroundTime = t - currentProcess.arrivalTime;
+            processes[currentProcess.id].NormTurnTime = processes[currentProcess.id].turnAroundTime / (float)currentProcess.serveTime;
+
+            processorBusy = false; // mark processor as idle
+        }
+
+        //! check quantum expiration
+        if (processorBusy)
+        {
+            int current_q = pow(2, currentProcess.FBLevel);
+            
+            if (currentProcess.q >= current_q)
+            {
+                currentProcess.q = 0; // reset quantum counter
+                
+                // demote only if other processes are waiting
+                if (!isEmpty(FBQueues))
+                {
+                    processes[currentProcess.id].processState = 'R'; // mark process as ready
+                    if (processes[currentProcess.id].FBLevel < numberOfProcesses - 1)
+                        processes[currentProcess.id].FBLevel++; // set process level to next lower priority
+                    FBQueues[processes[currentProcess.id].FBLevel].push(processes[currentProcess.id]); // requeue process to next lower priority queue
+                    processorBusy = false; // mark processor as idle
+                }
+            }
+            
+        }
+
+        //! dispatch a new process (if there are any) if processor is idle
+        if (t < maxSeconds && !processorBusy && !isEmpty(FBQueues))
+        {
+            int id = currentProcess.id;
+
+            for (int l = 0; l < FBQueues.size(); l++)
+            {
+                if (!FBQueues[l].empty())
+                {   
+                    currentProcess = FBQueues[l].front();
+                    FBQueues[processes[currentProcess.id].FBLevel].pop();
+                    
+                    processes[currentProcess.id].processState = 'E'; // mark process as runnuing (executing)
+                    currentProcess.q = 0; // reset quantum counter
+                    processorBusy = true; // mark processor as busy
+                    break;
+                
+                }
+            }
+        }
+
+        //! execute current process
+        if (t < maxSeconds && processorBusy)
+        {
+            currentProcess.remainingTime--;
+            processes[currentProcess.id].remainingTime--;
+            currentProcess.q++; // increment quantum counter
+        }
+
+        //! update printing array
+        if (t < maxSeconds)
+        {
+            for (int i = 0; i < numberOfProcesses; i++)
+            {
+                if (processes[i].processState == 'E' && processes[i].id == currentProcess.id)
+                    *(processesPrintingArray + i * maxSeconds + t) = '*'; // running
+                else if (processes[i].processState == 'R')
+                    *(processesPrintingArray + i * maxSeconds + t) = '.'; // ready (waiting)
+                else
+                    *(processesPrintingArray + i * maxSeconds + t) = ' '; // not arrived or released
+            }
+        }
+    }    
 }
 
 void Scheduler::AGE(int quantum)
