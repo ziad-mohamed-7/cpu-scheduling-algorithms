@@ -446,7 +446,82 @@ void Scheduler::SRT()
 
 void Scheduler::HRRN()
 {
-    // Highest Response Ratio Next Scheduling
+    //* time loop
+    for (int t = 0; t <= maxSeconds; t++)
+    {
+        //! check processes arrival
+        for (int i = 0; (i < numberOfProcesses) && (t < maxSeconds); i++)
+            if (processes[i].arrivalTime == t)
+            {
+                processes[i].processState = 'R'; // mark process as ready
+                readyQueue.push(processes[i]);
+            }
+
+        //! check current process termination
+        if (currentProcess.remainingTime == 0 && processorBusy)
+        {
+            processes[currentProcess.id].processState = 'F'; // mark process as released (finished)
+            // calculate metrics
+            processes[currentProcess.id].finishTime = t;
+            processes[currentProcess.id].turnAroundTime = t - currentProcess.arrivalTime;
+            processes[currentProcess.id].NormTurnTime = processes[currentProcess.id].turnAroundTime / (float)currentProcess.serveTime;
+
+            processorBusy = false; // mark processor as idle
+        }
+
+        //! dispatch highest ratio if processor is idle
+        if (t < maxSeconds && !processorBusy)
+        {
+            float highest_ratio = -1.0;
+            int highest_ratio_idx = -1;
+
+            // find highest ratio process in ready processes
+            for (int i = 0; i < numberOfProcesses; i++)
+            {
+                if (processes[i].processState == 'R')
+                {
+
+                    // calculate ratio: (Waiting Time + Service Time) / Service Time
+                    float ratio = ((t - processes[i].arrivalTime) + processes[i].serveTime) / (float)processes[i].serveTime;
+
+                    // update ratio if a higher one is found
+                    if (ratio > highest_ratio)
+                    {
+                        highest_ratio = ratio;
+                        highest_ratio_idx = i;
+                    }
+                }
+            }
+            // dispatch if a high ratio process is found
+            if (highest_ratio_idx != -1)
+            {
+                currentProcess = processes[highest_ratio_idx];
+                processes[currentProcess.id].processState = 'E'; // mark process as runnuing (executing)
+                processorBusy = true;                            // mark processor as busy
+            }
+        }
+
+        //! execute current process
+        if (t < maxSeconds && processorBusy)
+        {
+            currentProcess.remainingTime--;
+            processes[currentProcess.id].remainingTime--;
+        }
+
+        //! update printing array
+        if (t < maxSeconds)
+        {
+            for (int i = 0; i < numberOfProcesses; i++)
+            {
+                if (processes[i].processState == 'E' && processes[i].id == currentProcess.id)
+                    *(processesPrintingArray + i * maxSeconds + t) = '*'; // running
+                else if (processes[i].processState == 'R')
+                    *(processesPrintingArray + i * maxSeconds + t) = '.'; // ready (waiting)
+                else
+                    *(processesPrintingArray + i * maxSeconds + t) = ' '; // not arrived or released
+            }
+        }
+    }
 }
 
 void Scheduler::FB1()
