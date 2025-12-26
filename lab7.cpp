@@ -734,7 +734,103 @@ void Scheduler::FB2i()
 
 void Scheduler::AGE(int quantum)
 {
-    // Aging Scheduling
+    deque<int> ready_ps;
+    int running_pidx = -1;
+    int q_counter = 0;
+
+    //* time loop
+    for (int t = 0; t < maxSeconds; t++)
+    {
+        //! check processes arrival
+        for (int i = 0; i < numberOfProcesses; i++)
+        {
+            if (processes[i].arrivalTime == t)
+            {
+                processes[i].currentPriority = processes[i].priority; // initialize current priority
+                ready_ps.push_back(i); // add to ready queue
+            }
+        }
+
+        //! check if rescheduling is needed
+        bool need_reschedule = false;
+        if (processorBusy)
+        {
+            if (q_counter >= quantum)
+                need_reschedule = true; // quantum expired
+        }
+        else
+        {
+            need_reschedule = true; // processor idle -> need to dispatch
+        }
+
+        //! perform aging and dispatch
+        if (need_reschedule && (processorBusy || !ready_ps.empty()))
+        {
+            int preempted_ps = -1;
+            
+            //! preempt current process (reset priority but dont add to queue yet)
+            if (processorBusy)
+            {
+                preempted_ps = running_pidx;
+                processes[preempted_ps].currentPriority = processes[preempted_ps].priority; // reset to original priority
+                processorBusy = false; // mark processor as idle
+            }
+
+            //! age all waiting processes (increment their priority)
+            for (int idx : ready_ps)
+            {
+                processes[idx].currentPriority++;
+            }
+
+            //! add preempted process back to queue (it doesnt get aged since it just ran)
+            if (preempted_ps != -1)
+            {
+                ready_ps.push_back(preempted_ps);
+            }
+
+            //! dispatch highest priority process (FCFS tie-breaking)
+            if (!ready_ps.empty())
+            {
+                int best_idx = 0;
+                int highest_p = processes[ready_ps[0]].currentPriority;
+
+                for (int i = 1; i < (int)ready_ps.size(); i++)
+                {
+                    if (processes[ready_ps[i]].currentPriority > highest_p)
+                    {
+                        highest_p = processes[ready_ps[i]].currentPriority;
+                        best_idx = i;
+                    }
+                    // if equal priority, keep earlier one (FCFS)
+                }
+
+                running_pidx = ready_ps[best_idx];
+                ready_ps.erase(ready_ps.begin() + best_idx);
+                processorBusy = true; // mark processor as busy
+                q_counter = 0; // reset quantum counter
+            }
+        }
+
+        //! execute current process and update printing array
+        for (int i = 0; i < numberOfProcesses; i++)
+        {
+            int idx = i * maxSeconds + t;
+
+            if (processorBusy && i == running_pidx)
+            {
+                *(processesPrintingArray + idx) = '*'; // running
+                q_counter++; // increment quantum counter
+            }
+            else if (processes[i].arrivalTime <= t)
+            {
+                *(processesPrintingArray + idx) = '.'; // ready (waiting)
+            }
+            else
+            {
+                *(processesPrintingArray + idx) = ' '; // not arrived
+            }
+        }
+    }
 }
 
 void Scheduler::printTracing()
