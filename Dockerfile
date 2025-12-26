@@ -14,7 +14,7 @@ RUN apk add --no-cache build-base
 RUN make
 
 # remove build dependencies to reduce image size
-RUN apk del build-base
+RUN apk del build-base \
     && apk add --no-cache libstdc++
 
 # run program when the container starts (allows piping input directly)
