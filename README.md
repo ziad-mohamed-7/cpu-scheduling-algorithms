@@ -1,8 +1,3 @@
-# Autograding Results:
-
-![062d7db8-06b9-450d-b873-ac2d92bbcdb6](https://github.com/user-attachments/assets/d5ca7f66-2cf7-4ab4-a357-42d2bfefbbe3)
-
----
 # CPU Scheduler Simulator
 
 A C++ simulation of various CPU scheduling algorithms. This program reads process data and scheduling parameters from standard input and produces either a time-trace visualization or statistical metrics (Turnaround Time, Normalized Turnaround Time, etc.).
@@ -79,4 +74,10 @@ docker run --rm -i \
 > Notes:
 > - `-v "$PWD":/usr/src/app` mounts your local project (including `testcases/`) into the container.
 > - `-w /usr/src/app` sets the working directory so `./lab7` and `testcases/...` resolve correctly.
+---
+
+# Autograding Results:
+
+![062d7db8-06b9-450d-b873-ac2d92bbcdb6](https://github.com/user-attachments/assets/d5ca7f66-2cf7-4ab4-a357-42d2bfefbbe3)
+
 ---
